@@ -130,6 +130,8 @@ JSON=0
 # Per-source concurrency cap, config-overridable; unset in the config falls
 # back to these.
 : "${QUEUE_WAIT_FACTOR:=2}"     # slot wait = this × the statement timeout
+: "${MAX_TRANSACTION:=0}"      # longest transaction on a non-local source, seconds (0 = none)
+case "$MAX_TRANSACTION" in *[!0-9]*) die "MAX_TRANSACTION takes a whole number of seconds" ;; esac
 LOCKF=/usr/bin/lockf
 [ -x "$LOCKF" ] || die "lockf not found at $LOCKF"
 
@@ -352,6 +354,15 @@ unset conn
 [ ${#vars[@]} -eq 0 ] || unset "${vars[@]}"
 
 opts=("-c" "application_name=dbq")
+# transaction_timeout also ends what statement_timeout misses: a batch of short
+# statements, or a session left idle inside a transaction.
+if [[ "$SOURCE" != local-* ]] && [ "$MAX_TRANSACTION" -gt 0 ]; then
+  if [ "$TIMEOUT" -eq 0 ] || [ "$TIMEOUT" -gt "$MAX_TRANSACTION" ]; then
+    printf 'dbq: --timeout lowered to %ss, the longest transaction allowed on %s — split a longer query\n' "$MAX_TRANSACTION" "$SOURCE" >&2
+    TIMEOUT="$MAX_TRANSACTION"
+  fi
+  opts+=("-c" "transaction_timeout=$((MAX_TRANSACTION * 1000))")
+fi
 [ "$TIMEOUT" -gt 0 ] && opts+=("-c" "statement_timeout=$((TIMEOUT * 1000))")
 if [[ "$SOURCE" != local-* ]]; then
   export PGCONNECT_TIMEOUT=10

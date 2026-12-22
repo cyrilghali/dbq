@@ -392,6 +392,20 @@ else
   no 'a refused query is recorded with exit 1' "$(tail -1 "$HIST_FILE" 2>/dev/null)"
 fi
 
+# ── transaction limit ──────────────────────────────────────────────────────
+{ cat "$WORK/guard-config"; echo 'MAX_TRANSACTION=2'; } >"$WORK/transaction-config"
+tdbq() { env PATH="$WORK/bin:$PATH" DBQ_CONFIG="$WORK/transaction-config" "$DBQ" "$@"; }
+
+want 'transaction limit: a longer --timeout is lowered' 2 tdbq --timeout 300 remote-main 'select pg_sleep(4)' &&
+  { has 'lowered to 2s' "$out" && has 'transaction timeout' "$out" && ok 'transaction limit: a longer --timeout is lowered' || no 'transaction limit: a longer --timeout is lowered' "$out"; }
+want 'transaction limit: --timeout 0 is lowered' 2 tdbq --timeout 0 remote-main 'select pg_sleep(4)' &&
+  { has 'transaction timeout' "$out" && ok 'transaction limit: --timeout 0 is lowered' || no 'transaction limit: --timeout 0 is lowered' "$out"; }
+printf 'begin;\nselect pg_sleep(0.9);\nselect pg_sleep(0.9);\nselect pg_sleep(0.9);\ncommit;\n' >"$WORK/batch.sql"
+out="$(tdbq --timeout 1 remote-main -f "$WORK/batch.sql" 2>&1)"
+has 'transaction timeout' "$out" && ok 'transaction limit: ends a batch of short statements' || no 'transaction limit: ends a batch of short statements' "$out"
+want 'transaction limit: a local source keeps its own --timeout' 0 tdbq --timeout 5 local-main 'select pg_sleep(2.5)' &&
+  ok 'transaction limit: a local source keeps its own --timeout'
+
 # ── secrets ────────────────────────────────────────────────────────────────
 "$DBQ" local-main 'select pg_sleep(3)' >/dev/null 2>&1 &
 sleep 1

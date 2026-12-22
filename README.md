@@ -51,6 +51,7 @@ KC_SERVICE="dbq"
 # optional, shown at their defaults
 # MAX_CONCURRENT=2
 # QUEUE_WAIT_FACTOR=2
+# MAX_TRANSACTION=0
 ```
 
 | Key | Meaning |
@@ -61,6 +62,7 @@ KC_SERVICE="dbq"
 | `KC_SERVICE` | The macOS keychain service name holding your passwords. Also used as the prefix for the DSN placeholders below. |
 | `MAX_CONCURRENT` | Concurrent-connection cap per non-local source (default 2; local sources are unlimited unless you set this). |
 | `QUEUE_WAIT_FACTOR` | A query waiting for a free slot gives up after `QUEUE_WAIT_FACTOR × --timeout` seconds (600s if `--timeout 0`). |
+| `MAX_TRANSACTION` | Longest transaction on a non-local source, in seconds (default 0, no limit). A higher `--timeout`, or `--timeout 0`, is lowered to it, and the server ends any transaction that reaches it, idle ones included. Needs PostgreSQL 17 or later. |
 | `GUARDED_TABLES` | Space-separated tables too big to scan on a shared read source (empty by default). See [Scan guard](#scan-guard). |
 | `GUARD_MAX_COST` | Planner cost above which a query on a guarded table is refused (default 500000, about 4 GB of page reads). |
 
